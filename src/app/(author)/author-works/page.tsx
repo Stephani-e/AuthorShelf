@@ -23,7 +23,7 @@ export default async function AuthorWorksPage() {
     const rows = await sql`
         SELECT id, title, synopsis, genre, status, updated_at
         FROM public.books
-        WHERE author_id = ${author.userId}::uuid
+        WHERE author_id = ${author.userId}
         ORDER BY updated_at DESC
     `
 

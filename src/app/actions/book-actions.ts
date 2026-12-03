@@ -55,13 +55,13 @@ export async function createBookAction(input: {
     const rows = await sql`
         INSERT INTO public.books (author_id, title, genre, synopsis, status)
         VALUES (
-            ${author.userId}::uuid,
-            ${validation.data.title},
-            ${validation.data.genre},
-            ${cleanSynopsis},
-            'draft'
-        )
-        RETURNING id
+                   ${author.userId},
+                   ${validation.data.title},
+                   ${validation.data.genre},
+                   ${cleanSynopsis},
+                   'draft'
+               )
+            RETURNING id
     `
 
     const created = rows[0] as { id?: string } | undefined
