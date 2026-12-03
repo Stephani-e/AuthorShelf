@@ -1,26 +1,33 @@
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
-import { Plus, BookOpen, Layers } from 'lucide-react'
-import { createClient } from '@/lib/supabase/server'
+import { Plus, Layers } from 'lucide-react'
+import { requireAuthorSession } from '@/lib/auth-guards'
+import { sql } from '@/lib/db'
 import WorksLibraryClient from './WorksLibraryClient'
 
+export const dynamic = 'force-dynamic'
+
+interface AuthorBookRow {
+    id: string
+    title: string
+    synopsis: string | null
+    genre: string | null
+    status: 'draft' | 'beta' | 'published'
+    updated_at: string
+}
+
 export default async function AuthorWorksPage() {
-    const supabase = await createClient()
+    // 1. Centralized Server Auth Check
+    const author = await requireAuthorSession()
 
-    // 1. Secure Server Auth Check
-    const { data: { user }, error: userError } = await supabase.auth.getUser()
-    if (userError || !user) {
-        redirect('/author-login')
-    }
+    // 2. Fetch User's Books from Neon Postgres scoped to author_id
+    const rows = await sql`
+        SELECT id, title, synopsis, genre, status, updated_at
+        FROM public.books
+        WHERE author_id = ${author.userId}::uuid
+        ORDER BY updated_at DESC
+    `
 
-    // 2. Fetch User's Books from Supabase
-    const { data: books } = await supabase
-        .from('books')
-        .select('*')
-        .eq('author_id', user.id)
-        .order('updated_at', { ascending: false })
-
-    const userBooks = books || []
+    const userBooks = rows as AuthorBookRow[]
 
     return (
         <div className="max-w-6xl mx-auto space-y-8 font-sans">
