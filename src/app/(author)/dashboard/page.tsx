@@ -1,5 +1,5 @@
+import { Suspense } from 'react'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
 import {
     BookOpen,
     Users,
@@ -7,31 +7,33 @@ import {
     MessageSquare,
     Plus,
     ArrowUpRight,
-    Sparkles
+    Sparkles,
 } from 'lucide-react'
-import { createClient } from '@/lib/supabase/server'
+import { requireAuthorSession } from '@/lib/auth-guards'
+import { sql } from '@/lib/db'
+import { GoogleWelcomeModal } from '@/components/auth/GoogleWelcomeModal'
+
+export const dynamic = 'force-dynamic'
 
 export default async function AuthorDashboardPage() {
-    const supabase = await createClient()
+    // 1. Centralized server-side authentication & author lookup
+    const author = await requireAuthorSession()
 
-    // 1. Secure server-side authentication check
-    const { data: { user }, error: userError } = await supabase.auth.getUser()
-    if (userError || !user) {
-        redirect('/author-login')
-    }
+    // 2. Fetch active works count directly from Neon Postgres scoped to author_id
+    const countRows = await sql`
+        SELECT COUNT(*)::int AS total
+        FROM public.books
+        WHERE author_id = ${author.userId}
+    `
 
-    const authorName = user.user_metadata?.pen_name || user.user_metadata?.full_name || 'Creator'
-
-    // 2. Fetch active works count securely from Supabase
-    const { count: activeWorksCount, error: booksError } = await supabase
-        .from('books')
-        .select('*', { count: 'exact', head: true })
-        .eq('author_id', user.id)
-
-    const totalBooks = activeWorksCount || 0
+    const totalBooks = Number(countRows[0]?.total ?? 0)
 
     return (
         <div className="max-w-6xl mx-auto space-y-10 font-sans">
+            <Suspense fallback={null}>
+                <GoogleWelcomeModal displayName={author.displayName} />
+            </Suspense>
+
             {/* Top Greeting & Action Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-8 rounded-3xl border border-zinc-200/80 shadow-sm">
                 <div>
@@ -40,7 +42,7 @@ export default async function AuthorDashboardPage() {
                         <span>Creator Studio</span>
                     </div>
                     <h1 className="font-serif text-3xl font-bold text-zinc-900">
-                        Welcome back, {authorName}!
+                        Welcome back, {author.displayName}!
                     </h1>
                     <p className="text-sm text-zinc-600 mt-1">
                         Here is an overview of your serials, readers, and recent activity.
@@ -110,18 +112,22 @@ export default async function AuthorDashboardPage() {
                 <div className="lg:col-span-2 bg-white p-8 rounded-3xl border border-zinc-200/80 shadow-sm space-y-6">
                     <div className="flex items-center justify-between border-b border-zinc-100 pb-4">
                         <h2 className="font-serif text-xl font-bold text-zinc-900">Your Active Serials</h2>
-                        <Link href="/author-works" className="text-xs font-bold text-[#2D4A3E] hover:underline flex items-center gap-1">
+                        <Link
+                            href="/author-works"
+                            className="text-xs font-bold text-[#2D4A3E] hover:underline flex items-center gap-1"
+                        >
                             View All <ArrowUpRight size={15} />
                         </Link>
                     </div>
 
                     {totalBooks === 0 ? (
-                        /* Zero State for New Authors */
                         <div className="text-center py-12 px-4 rounded-2xl bg-[#EAE6DF]/40 border border-dashed border-[#2D4A3E]/20 space-y-3">
                             <div className="w-12 h-12 rounded-full bg-[#2D4A3E]/10 text-[#2D4A3E] mx-auto flex items-center justify-center">
                                 <BookOpen size={20} />
                             </div>
-                            <h3 className="font-serif font-bold text-zinc-800 text-base">Your shelf is currently empty</h3>
+                            <h3 className="font-serif font-bold text-zinc-800 text-base">
+                                Your shelf is currently empty
+                            </h3>
                             <p className="text-xs text-zinc-500 max-w-sm mx-auto leading-relaxed">
                                 Create your first book manuscript or draft chapters to start sharing your story with readers.
                             </p>
@@ -134,7 +140,6 @@ export default async function AuthorDashboardPage() {
                         </div>
                     ) : (
                         <div className="text-xs text-zinc-500 py-6 text-center">
-                            {/* We will render the active books list here next! */}
                             You have {totalBooks} book(s) on your shelf.
                         </div>
                     )}

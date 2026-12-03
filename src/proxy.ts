@@ -1,8 +1,13 @@
-import { type NextRequest } from 'next/server'
-import { updateSession } from '@/lib/supabase/middleware'
+import { NextResponse, type NextRequest } from 'next/server'
 
 export default async function proxy(request: NextRequest) {
-    return await updateSession(request)
+    const { pathname } = request.nextUrl
+
+    if (pathname.startsWith('/api/auth')) {
+        return NextResponse.next()
+    }
+
+    return NextResponse.next()
 }
 
 export const config = {

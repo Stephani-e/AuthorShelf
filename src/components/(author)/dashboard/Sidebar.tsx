@@ -1,24 +1,37 @@
 'use client'
 
-import React, {useState} from 'react'
+import React, { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import {BookOpen, User, HelpCircle, LogOut, LayoutDashboard, BarChart2, ChevronRight, ChevronLeft} from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
+import {
+    BookOpen,
+    User,
+    HelpCircle,
+    LogOut,
+    LayoutDashboard,
+    BarChart2,
+    ChevronRight,
+    ChevronLeft,
+} from 'lucide-react'
+import { authClient } from '@/lib/auth/client'
 
 export default function Sidebar() {
     const pathname = usePathname()
     const router = useRouter()
-    const supabase = createClient()
 
     const [isCollapsed, setIsCollapsed] = useState(false)
+    const [signingOut, setSigningOut] = useState(false)
 
     const handleSignOut = async () => {
-        // Sign out other sessions safely and clear user state
-        await supabase.auth.signOut({ scope: 'others' })
-        await supabase.auth.signOut()
-        router.push('/author-login')
-        router.refresh()
+        if (signingOut) return
+        setSigningOut(true)
+        try {
+            await authClient.signOut()
+            router.push('/author-login')
+            router.refresh()
+        } finally {
+            setSigningOut(false)
+        }
     }
 
     const navItems = [
@@ -37,9 +50,10 @@ export default function Sidebar() {
         >
             {/* Collapse Toggle Button */}
             <button
+                type="button"
                 onClick={() => setIsCollapsed(!isCollapsed)}
                 className="absolute -right-3 top-9 bg-[#EAE6DF] text-[#2D4A3E] p-1 rounded-full border border-[#2D4A3E]/20 shadow-md hover:scale-110 transition-all cursor-pointer z-20"
-                title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
                 {isCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
             </button>
@@ -51,7 +65,10 @@ export default function Sidebar() {
                         A
                     </div>
                     {!isCollapsed && (
-                        <Link href="/dashboard" className="font-serif text-2xl font-bold text-[#EAE6DF] tracking-tight whitespace-nowrap overflow-hidden">
+                        <Link
+                            href="/dashboard"
+                            className="font-serif text-2xl font-bold text-[#EAE6DF] tracking-tight whitespace-nowrap overflow-hidden"
+                        >
                             AuthorShelf.
                         </Link>
                     )}
@@ -85,14 +102,16 @@ export default function Sidebar() {
             {/* Footer Action: Sign Out */}
             <div className="pt-6 border-t border-white/10">
                 <button
+                    type="button"
                     onClick={handleSignOut}
-                    title={isCollapsed ? "Sign Out" : undefined}
-                    className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold text-rose-300 hover:bg-rose-500 hover:text-rose-200 transition-colors cursor-pointer ${
+                    disabled={signingOut}
+                    title={isCollapsed ? 'Sign Out' : undefined}
+                    className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold text-rose-300 hover:bg-rose-500 hover:text-rose-200 transition-colors cursor-pointer disabled:opacity-50 ${
                         isCollapsed ? 'justify-center px-0' : ''
                     }`}
                 >
                     <LogOut size={20} className="shrink-0" />
-                    {!isCollapsed && <span>Sign Out</span>}
+                    {!isCollapsed && <span>{signingOut ? 'Signing Out...' : 'Sign Out'}</span>}
                 </button>
             </div>
         </aside>

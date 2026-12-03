@@ -3,12 +3,11 @@
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, BookOpen, Info, Sparkles } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
+import { ArrowLeft, Info, Sparkles } from 'lucide-react'
+import { createBookAction } from '@/app/actions/book-actions'
 
 export default function NewBookPage() {
     const router = useRouter()
-    const supabase = createClient()
 
     const [title, setTitle] = useState('')
     const [genre, setGenre] = useState('Fantasy')
@@ -25,7 +24,7 @@ export default function NewBookPage() {
         'Slice of Life',
         'Horror',
         'Non-Fiction',
-        'Other'
+        'Other',
     ]
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -36,29 +35,25 @@ export default function NewBookPage() {
         setError(null)
 
         try {
-            const { data: { user }, error: userError } = await supabase.auth.getUser()
-            if (userError || !user) throw new Error('User session not found.')
+            const res = await createBookAction({
+                title,
+                genre,
+                synopsis: synopsis.trim() || null,
+            })
 
-            const { data, error: insertError } = await supabase
-                .from('books')
-                .insert({
-                    author_id: user.id,
-                    title: title.trim(),
-                    genre,
-                    synopsis: synopsis.trim() || null,
-                    status: 'draft'
-                })
-                .select()
-                .single()
+            if (res?.error) {
+                throw new Error(res.error)
+            }
 
-            if (insertError) throw insertError
+            if (!res?.bookId) {
+                throw new Error('Book ID was not returned.')
+            }
 
-            // Redirect directly to the newly created book's manager/chapter page
-            router.push(`/author-works/${data.id}`)
+            router.push(`/author-works/${res.bookId}`)
             router.refresh()
-        } catch (err: any) {
-            setError(err.message || 'Failed to create book. Please try again.')
-        } finally {
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Failed to create book. Please try again.'
+            setError(msg)
             setLoading(false)
         }
     }
@@ -93,7 +88,7 @@ export default function NewBookPage() {
                 <div className="flex items-start gap-3 bg-[#EAE6DF]/50 border border-[#2D4A3E]/15 rounded-2xl p-4 text-xs text-zinc-700">
                     <Info size={18} className="text-[#2D4A3E] shrink-0 mt-0.5" />
                     <div>
-                        <span className="font-bold text-[#2D4A3E]">Don't have cover art or banners ready yet?</span>
+                        <span className="font-bold text-[#2D4A3E]">Don&apos;t have cover art or banners ready yet?</span>
                         <p className="mt-0.5 text-zinc-600 leading-relaxed">
                             No worries! Visual assets like cover art and header banners can be added later whenever you decide to launch a Beta reader test or publish publicly.
                         </p>
